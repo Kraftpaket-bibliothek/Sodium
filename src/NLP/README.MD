@@ -1,30 +1,29 @@
-# Classical NLP to CNF
+# Classical NLP to CNF (`src/NLP/`)
 
-Sodium's natural-language entry point is a deterministic, local pipeline. It accepts controlled logical statements supported by the parser; it does not provide unrestricted language understanding. Unsupported constructions return a stage-specific error.
+Sodium's natural-language entry point is a **100% deterministic, zero-LLM, local** pipeline that compiles plain-English constraints into validated DIMACS CNF.
 
-## Compilation flow
+## Compilation Flow & Key Files
 
-`ClassicalNLPPipeline.compile_text()` performs these steps:
+| Stage | File | Responsibility |
+| :--- | :--- | :--- |
+| **Pipeline Coordinator** | [NLPAlgo/classical_pipeline.py](NLPAlgo/classical_pipeline.py) | Orchestrates normalization, parsing, resolution, CNF compilation, and solving |
+| **Plain-English Surface Rewriter** | [../cases/regex_cases.py](../cases/regex_cases.py) | Fault-tolerant rewriting (`what if`, `if-else`, `unless`, `whether`, `either/neither`, typos, contractions) |
+| **Tokenizer & Sentence Splitter** | [NLPAlgo/tokenization_normalization/math_tokenizer.py](NLPAlgo/tokenization_normalization/math_tokenizer.py) | Math shielding, sentence segmentation, discourse linking (`Otherwise, ...`), and operator tokenization |
+| **Dependency Parser** | [NLPAlgo/syntactic_parsing/dependency_parser.py](NLPAlgo/syntactic_parsing/dependency_parser.py) | Precedence-aware recursive-descent parser and copular/auxiliary/modal negation (`is not`, `does not`, `cannot`) |
+| **Entity Resolution** | [NLPAlgo/entity_extraction/distance_matcher.py](NLPAlgo/entity_extraction/distance_matcher.py) | Canonical proposition deduplication and [DynamicDomainMatrix](NLPAlgo/entity_extraction/domain_matrix.py) grounding |
+| **Tseitin CNF Compiler** | [NLPAlgo/logical_to_cnf.py](NLPAlgo/logical_to_cnf.py) | Exact Tseitin transformation into DIMACS clauses |
+| **Contract & C Bridge** | [cnf_contract.py](cnf_contract.py) / [solver_bridge.py](solver_bridge.py) | Pydantic `SodiumCNFRequest` schema validation and ctypes C solver bridge |
+| **NLP Test Suite** | [tests/README.md](tests/README.md) | Unit, relational, Space Habitat, and plain-English robustness tests |
 
-1. Shields mathematical expressions and splits the input into rules.
-2. Normalizes contractions and tokenizes logical operators and propositions.
-3. Parses the supported grammar into a logical expression tree.
-4. Resolves proposition names to stable, deterministic variable IDs.
-5. Converts the expression trees to CNF, including auxiliary variables where required.
-6. Validates the result against `SodiumCNFRequest`, the shared JSON contract.
-
-`ClassicalNLPPipeline.solve()` passes only a validated request to the existing C CDCL solver through `SodiumExecutionBridge`.
-
-## Run it
-
-Compile natural-language rules to JSON:
+## Run & Test
 
 ```sh
 python3 -m src.NLP.NLPAlgo.classical_pipeline \
   --text "If the engine is running then the battery is connected." \
-  --output request.json
+  --solve
 ```
 
-To compile and solve using the C solver bridge, add `--solve`. The main application also exposes this pipeline through `./sodium --nlp "<rules>"` and its web interface.
-
-The pipeline requires Python and Pydantic for the CNF contract. Install the declared Python dependency from the repository root with `python3 -m pip install -r requirements.txt`. Its tokenizer, parser, resolution, and compiler use local deterministic code. `RulePOSTagger` has an optional NLTK implementation with an internal rule-based fallback, but the controlled-language compiler's parser does not require NLTK.
+Run the full NLP test suite:
+```sh
+.venv/bin/python3 -m unittest discover -s src/NLP/tests -v
+```
