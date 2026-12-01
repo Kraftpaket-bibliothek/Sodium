@@ -1335,11 +1335,26 @@ static void* handle_client_connection(void* arg) {
                             fclose(err_fp);
                         }
                         unlink(tmp_err_path);
+                        char escaped_err[768] = {0};
+                        size_t ei = 0;
+                        const char* src_err = err_buf[0] ? err_buf : "Compilation error in NLP pipeline";
+                        for (size_t si = 0; src_err[si] != '\0' && ei + 3 < sizeof(escaped_err); si++) {
+                            unsigned char c = (unsigned char)src_err[si];
+                            if (c == '"' || c == '\\') {
+                                escaped_err[ei++] = '\\';
+                                escaped_err[ei++] = (char)c;
+                            } else if (c == '\n' || c == '\r' || c == '\t') {
+                                escaped_err[ei++] = ' ';
+                            } else if (c >= 0x20) {
+                                escaped_err[ei++] = (char)c;
+                            }
+                        }
+                        escaped_err[ei] = '\0';
                         char err_resp[1024];
                         snprintf(err_resp, sizeof(err_resp),
-                                 "{\"error\":\"Classical NLP pipeline returned no output\",\"details\":\"%.200s\"}\n",
-                                 err_buf[0] ? err_buf : "Compilation error in NLP pipeline");
-                        send_http_response(client_fd, 502, "Bad Gateway", "application/json", err_resp, strlen(err_resp));
+                                 "{\"error\":\"Could not parse natural-language input\",\"details\":\"%s\"}\n",
+                                 escaped_err);
+                        send_http_response(client_fd, 400, "Bad Request", "application/json", err_resp, strlen(err_resp));
                     }
                 }
             }

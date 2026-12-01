@@ -34,7 +34,7 @@ class EntityPatternExtractor:
         "be", "is", "are", "was", "were", "been", "being",
         "have", "has", "had", "do", "does", "did",
         "to", "of", "in", "for", "on", "with", "at", "by",
-        "then", "so", "also"
+        "then", "so", "also", "No","no"
     }
 
     def clean_entity_name(self, text: str) -> str:

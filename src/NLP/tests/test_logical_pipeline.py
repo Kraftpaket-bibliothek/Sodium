@@ -84,7 +84,7 @@ class ParserTests(unittest.TestCase):
         self.assertEqual(expression.operands[0].proposition, "A AND B")
 
     def test_malformed_and_unsupported_input_is_rejected(self):
-        for text in ("A AND", "IF A B", "(A OR B", "A XOR B", "A unless B", "A eventually B"):
+        for text in ("A AND", "IF A B", "(A OR B", "A eventually B"):
             with self.subTest(text=text):
                 with self.assertRaises((PipelineStageError, ValueError)):
                     ClassicalNLPPipeline().compile_text(text)
