@@ -3,7 +3,11 @@
 # Sodium
 <img width="1536" height="1024" alt="Modern Na Emblem with Indian Flag Accent" src="https://github.com/user-attachments/assets/fe782949-42c1-41b2-9953-8bccacfefab6" />
 
-### Deterministic Automated Reasoning & Formal Verification Engine
+
+### Industrial-Grade Automated Reasoning & Neuro-Symbolic Verification Engine
+=======
+<a href="https://www.producthunt.com/products/sodium?embed=true&amp;utm_source=badge-featured&amp;utm_medium=badge&amp;utm_campaign=badge-sodium" target="_blank" rel="noopener noreferrer"><img alt="Sodium - Neuro Symbolic Automated Reasoning Studio | Product Hunt" width="250" height="54" src="https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=1325565&amp;theme=dark&amp;t=1795370341383"></a>
+
 
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg?style=for-the-badge)](LICENSE)
 [![Language](https://img.shields.io/badge/Language-C11_%2F_Pure_C-00599C.svg?style=for-the-badge&logo=c)](https://en.wikipedia.org/wiki/C11_(C_standard_revision))
@@ -25,6 +29,8 @@ Sodium solves this deterministically:
 - **Zero Hallucinations**: Every answer is backed by a formal Boolean proof (`SATISFIABLE` with a concrete assignment, or `UNSATISFIABLE` when rules conflict).
 - **Plain-English Ready**: Business analysts and engineers can write everyday rules (*"If the server crashes, backup starts. Otherwise, standby stays idle."*) alongside formal DIMACS or JSON CNF.
 - **Deploy Anywhere**: Run as a **cloud web service** ([Dockerfile](Dockerfile), [render.yaml](render.yaml)), a **native desktop studio** (`--gui`), or a **headless CLI** (`--file`, `--nlp`).
+
+Access it here: https://sodium-j9sk.onrender.com/
 
 ---
 
