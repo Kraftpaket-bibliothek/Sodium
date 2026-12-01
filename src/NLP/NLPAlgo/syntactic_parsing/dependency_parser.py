@@ -119,7 +119,7 @@ class LogicalDependencyParser:
             position = current.start if current else len(self.source)
             raise LogicalParseError(f"Expected a proposition or parenthesized expression at position {position}.")
 
-        # The controlled English form "X is not Y" is exactly NOT (X is Y).
+        # 1. Copular negation: "X is/are/was/were not Y" -> NOT (X is/are/was/were Y)
         copular_negative = re.fullmatch(
             r"(.+?)\s+(is|are|was|were)\s+not\s+(.+)", token.value, re.IGNORECASE
         )
@@ -135,6 +135,42 @@ class LogicalDependencyParser:
                 start=token.start,
                 end=token.end,
             )
+
+        # 2. Auxiliary & modal verb negation:
+        #    "X does not run" -> NOT (X run)
+        #    "X cannot login" / "X will not start" / "X has not failed" -> NOT (X ...)
+        aux_negative = re.fullmatch(
+            r"(.+?)\s+(?:does|do|did|can|will|shall|must|should|would|could|may|might|has|have|had)\s+not\s+(.+)",
+            token.value,
+            re.IGNORECASE,
+        )
+        if aux_negative:
+            positive_phrase = " ".join((aux_negative.group(1), aux_negative.group(2)))
+            atom = self._atom(positive_phrase, token.start, token.end)
+            return LogicalExpression(
+                op=LogicalOp.NOT,
+                operands=(atom,),
+                source=token.value,
+                start=token.start,
+                end=token.end,
+            )
+
+        cannot_negative = re.fullmatch(
+            r"(.+?)\s+cannot\s+(.+)",
+            token.value,
+            re.IGNORECASE,
+        )
+        if cannot_negative:
+            positive_phrase = " ".join((cannot_negative.group(1), cannot_negative.group(2)))
+            atom = self._atom(positive_phrase, token.start, token.end)
+            return LogicalExpression(
+                op=LogicalOp.NOT,
+                operands=(atom,),
+                source=token.value,
+                start=token.start,
+                end=token.end,
+            )
+
         return self._atom(token.value, token.start, token.end)
 
     def _atom(self, proposition: str, start: int, end: int) -> LogicalExpression:

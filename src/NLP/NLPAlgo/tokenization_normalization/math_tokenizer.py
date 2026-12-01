@@ -8,6 +8,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from typing import List, Dict, Tuple
+from src.cases import normalize_input_cases
 from ..common.math_shield import MathShield
 
 
@@ -46,8 +47,7 @@ class MathTokenizer:
         re.IGNORECASE,
     )
     _UNSUPPORTED_CONSTRUCTION = re.compile(
-        r'\b(unless|xor|either|must|shall|should|cannot|always|never|eventually|'
-        r'until|forall|exists|every|each|some|probably|likely|probability)\b',
+        r'\b(eventually|until|forall|exists|probably|likely|probability)\b',
         re.IGNORECASE,
     )
 
@@ -57,7 +57,7 @@ class MathTokenizer:
         Delimiters include newlines, semicolons, and periods followed by whitespace.
         Numbered labels (e.g. 'Rule 1:', '1.') are cleanly stripped.
         """
-        # 1. Shield math and logic equations
+        # 1. Shield math and logic equations before rule segmentation.
         shielded_text, math_map = self.shield.shield(raw_text)
 
         # 2. Split into candidate lines by newline or semicolon
@@ -74,10 +74,30 @@ class MathTokenizer:
             if not line:
                 continue
 
-            # Further split on periods that terminate full sentences
-            sub_sentences = re.split(r'\.\s+(?=\S)', line)
+            # Further split on sentence terminators (., ?, !) while preserving decimals
+            sub_sentences = re.split(r'(?:(?<!\d)\.|[?!]+)\s+(?=\S)', line)
             for s in sub_sentences:
-                clean_s = s.strip().rstrip('.')
+                clean_s = s.strip().rstrip('.!?')
+                if not clean_s:
+                    continue
+
+                # Link sentence-initial "Otherwise, C" / "Else, C" to the previous conditional
+                otherwise_m = re.match(r'^(?:otherwise|else)\b[\s,:]*(.+)$', clean_s, re.IGNORECASE)
+                if otherwise_m:
+                    rest = normalize_input_cases(otherwise_m.group(1).strip())
+                    if rest and rules:
+                        prev_if = re.match(
+                            r'^\s*IF\s+(.+?)\s*(?:,\s*(?!.*\bthen\b)|\s+\bthen\b\s+).+$',
+                            rules[-1],
+                            re.IGNORECASE,
+                        )
+                        if prev_if:
+                            rules.append(f"IF NOT ({prev_if.group(1).strip()}) THEN ({rest})")
+                            continue
+                    clean_s = rest
+                else:
+                    clean_s = normalize_input_cases(clean_s)
+
                 if clean_s:
                     rules.append(clean_s)
 
@@ -89,6 +109,7 @@ class MathTokenizer:
             raise LogicalTokenizationError("Cannot tokenize an empty logical expression.")
 
         text = self.shield.normalize_symbols(expression)
+        text = normalize_input_cases(text)
         if len(re.findall(r'(?<!\\)(?:\\\\)*"', text)) % 2:
             raise LogicalTokenizationError("Unterminated quoted proposition.")
 
@@ -135,11 +156,15 @@ class MathTokenizer:
         for match in self._EXPRESSION_TOKEN.finditer(text):
             kind = match.lastgroup or ""
 
-            # In a copular negative sentence, "not" belongs to the proposition
-            # phrase and is converted into a NOT node by the parser.
+            # In copular/auxiliary/modal negative sentences, "not" belongs to the
+            # proposition phrase and is converted into a NOT node by the parser.
             if kind == "NOT":
                 prefix = text[segment_start:match.start()]
-                if re.search(r'\b(?:is|are|was|were)\s+$', prefix, re.IGNORECASE):
+                if re.search(
+                    r'\b(?:is|are|was|were|does|do|did|can|will|shall|must|should|would|could|may|might|has|have|had)\s+$',
+                    prefix,
+                    re.IGNORECASE,
+                ):
                     continue
 
             if kind == "QUOTED":

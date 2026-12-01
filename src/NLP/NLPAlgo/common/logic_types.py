@@ -21,13 +21,11 @@ class LogicalOp(Enum):
 
 
 class InvalidLogicalExpressionError(ValueError):
-    """Raised when an intermediate logical expression is structurally invalid."""
+    """Raised when an ILR node violates structural invariants."""
 
 
 @dataclass(frozen=True)
 class LogicalExpression:
-    """Validated expression-tree node used between parsing and CNF compilation."""
-
     op: LogicalOp
     operands: Tuple["LogicalExpression", ...] = ()
     proposition: Optional[str] = None

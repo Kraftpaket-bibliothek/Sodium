@@ -6,6 +6,15 @@ import re
 from typing import Dict, Iterable, Optional, Tuple
 
 from .domain_matrix import DynamicDomainMatrix
+from ..tokenization_normalization.lemmatizer import LogicLemmatizer
+
+
+_MATH_CHARS = set("=<>+*≤≥≠!")
+_STOP_ARTICLES = {"the", "a", "an"}
+_MODAL_AUXILIARIES = {"can", "will", "must", "should", "would", "could", "does", "do", "did"}
+_COPULAS = {"is", "are", "was", "were"}
+_NON_VERB_WORDS = {"red", "bed", "led", "fed", "yes", "this", "his", "its", "bus", "gas", "status", "always", "class", "less", "plus", "thus"}
+_LEMMATIZER = LogicLemmatizer()
 
 
 class EntityResolutionError(ValueError):
@@ -27,7 +36,50 @@ class EntityResolver:
         name = " ".join(entity_name.split())
         if not name:
             raise EntityResolutionError("Proposition names cannot be empty.")
-        return name.casefold()
+        folded = name.casefold()
+
+        # Preserve mathematical expressions and single-token symbols verbatim
+        if any(ch in _MATH_CHARS for ch in folded) or " " not in folded:
+            return folded
+
+        words = folded.split()
+        # Strip leading articles when at least one content word remains
+        while len(words) > 1 and words[0] in _STOP_ARTICLES:
+            words.pop(0)
+
+        # Normalize progressive copula + -ing ("the engine is running" -> "engine run")
+        # and modal auxiliaries ("user can login" -> "user login")
+        normalized_words = []
+        i = 0
+        while i < len(words):
+            w = words[i]
+            if (
+                w in _COPULAS
+                and i + 1 < len(words)
+                and words[i + 1].endswith("ing")
+                and len(words[i + 1]) > 4
+            ):
+                normalized_words.append(_LEMMATIZER.lemmatize_word(words[i + 1], pos="v"))
+                i += 2
+                continue
+            if w in _MODAL_AUXILIARIES and i > 0 and i + 1 < len(words):
+                i += 1
+                continue
+            # Lemmatize trailing/inflected verbs (e.g. "runs" -> "run", "opened" -> "open")
+            if i > 0 and w in _LEMMATIZER.VERB_LEMMAS:
+                normalized_words.append(_LEMMATIZER.VERB_LEMMAS[w])
+            elif (
+                i > 0
+                and w not in _NON_VERB_WORDS
+                and len(w) > 4
+                and (w.endswith("ed") or (w.endswith("s") and not w.endswith("ss") and not w.endswith("us")))
+            ):
+                normalized_words.append(_LEMMATIZER.lemmatize_word(w, pos="v"))
+            else:
+                normalized_words.append(w)
+            i += 1
+
+        return " ".join(normalized_words) if normalized_words else folded
 
     def _parse_coordinate(self, name: str) -> Optional[Tuple[str, int]]:
         clean = " ".join(name.strip().split())
@@ -76,7 +128,7 @@ class EntityResolver:
         self.var_names = {}
         for var_id, key in enumerate(sorted(names_by_key), start=1):
             self.canonical_entities[key] = var_id
-            self.var_names[var_id] = names_by_key[key]
+            self.var_names[var_id] = " ".join(raw_by_key[key].split()).casefold()
         return dict(self.canonical_entities), self.get_variable_mapping()
 
     def get_or_register_variable(self, entity_name: str) -> int:

@@ -99,8 +99,11 @@ class LogicLemmatizer:
                 return lower[:-2]
             if lower.endswith("s") and not lower.endswith("ss") and len(lower) > 2:
                 return lower[:-1]
-            if lower.endswith("ed") and len(lower) > 3:
-                return lower[:-2] if not lower.endswith("eed") else lower[:-1]
+            if lower.endswith("ed") and len(lower) > 4:
+                stem = lower[:-2] if not lower.endswith("eed") else lower[:-1]
+                if len(stem) >= 3 and stem[-1] == stem[-2] and stem[-1] not in "lsz":
+                    stem = stem[:-1]
+                return stem
             if lower.endswith("ing") and len(lower) > 4:
                 return lower[:-3]
 
