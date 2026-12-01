@@ -47,6 +47,8 @@ Formal verification tools can be difficult to connect to requirements written in
 
 The solver reports whether the formula is satisfiable and returns an assignment when one exists. Natural-language conversion is limited to the deterministic rules implemented by the classical NLP pipeline.
 
+Access it here: https://sodium-j9sk.onrender.com/
+
 ---
 
 ## 💡 Why Sodium?
