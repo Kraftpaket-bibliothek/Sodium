@@ -591,7 +591,6 @@ def _normalize_unquoted_segment(segment: str) -> str:
 
 
 def normalize_input_cases(text: str) -> str:
-    """Apply recognized cases while preserving quoted propositions and math placeholders verbatim."""
     if not isinstance(text, str) or not text:
         return text
 
